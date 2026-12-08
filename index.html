@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>paintbox</title>
+    <link rel="stylesheet" href="app/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>paintbox</h1>
+      <p class="tagline">Brush, shapes, fill and undo — in one file, offline.</p>
+    </header>
+
+    <main class="workspace">
+      <aside class="panel" aria-label="Tools">
+        <div class="tools" role="toolbar" aria-label="Drawing tool">
+          <button type="button" data-tool="brush" aria-pressed="true" title="Brush (B)">Brush</button>
+          <button type="button" data-tool="eraser" aria-pressed="false" title="Eraser (E)">Eraser</button>
+          <button type="button" data-tool="line" aria-pressed="false" title="Line (L)">Line</button>
+          <button type="button" data-tool="rect" aria-pressed="false" title="Rectangle (R)">Rect</button>
+          <button type="button" data-tool="ellipse" aria-pressed="false" title="Ellipse (O)">Ellipse</button>
+          <button type="button" data-tool="fill" aria-pressed="false" title="Fill (F)">Fill</button>
+          <button type="button" data-tool="pick" aria-pressed="false" title="Colour picker (I)">Pick</button>
+        </div>
+
+        <label class="field" for="color">
+          <span>Colour</span>
+          <input id="color" type="color" value="#ff5c7a" />
+        </label>
+
+        <label class="field" for="size">
+          <span>Size <output id="sizeOut" for="size">12</output></span>
+          <input id="size" type="range" min="1" max="80" value="12" />
+        </label>
+
+        <label class="field" for="opacity">
+          <span>Opacity <output id="opacityOut" for="opacity">100%</output></span>
+          <input id="opacity" type="range" min="5" max="100" value="100" />
+        </label>
+
+        <div class="actions">
+          <button type="button" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+          <button type="button" id="clear">Clear</button>
+          <button type="button" id="save" class="primary">Save PNG</button>
+        </div>
+
+        <p class="keys">
+          <kbd>[</kbd> <kbd>]</kbd> size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo ·
+          <kbd>B</kbd> <kbd>E</kbd> <kbd>L</kbd> <kbd>R</kbd> <kbd>O</kbd> <kbd>F</kbd> <kbd>I</kbd> tools
+        </p>
+      </aside>
+
+      <section class="stage">
+        <div class="canvas-wrap">
+          <canvas id="board" width="1200" height="800"></canvas>
+          <canvas id="preview" width="1200" height="800" aria-hidden="true"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <p class="status" id="status" role="status">brush</p>
+
+    <script type="module" src="app/main.js"></script>
+  </body>
+</html>

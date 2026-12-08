@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Tests
+        run: npm test
+
+      - name: Build the single-file app
+        run: npm run build
+
+      - name: The build really is self-contained
+        run: |
+          test -s dist/paintbox.html
+          ! grep -q 'type="module"' dist/paintbox.html
+          ! grep -q 'src="app/main.js"' dist/paintbox.html
+          ! grep -q "^import " dist/paintbox.html
+          grep -q '<canvas id="board"' dist/paintbox.html
+
+      - name: The dev server answers
+        run: |
+          node server.js &
+          sleep 1
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>paintbox</title>'
+          curl -fsS http://127.0.0.1:8080/src/surface.js | grep -q 'export class Surface'
+          kill %1
