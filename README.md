@@ -3,7 +3,7 @@
 **A paint program in one native Windows executable.**
 
 Brush, eraser, line, rectangle, ellipse, flood fill, colour picker, undo and PNG
-export — a 387 KB `exe` with no runtime, no installer, no libraries beyond what
+export — a 394 KB `exe` with no runtime, no installer, no libraries beyond what
 Windows already has. Raw Win32, C++17, GDI for the window and a hand-written PNG
 writer for the output.
 
@@ -41,6 +41,11 @@ executable with `cl`.
 | Fill | `F` | Flood fill, stops at any different colour |
 | Pick | `I` | Samples a pixel into the current colour |
 
+The title bar is drawn by the app itself — drag it to move the window,
+double-click it to maximise, or drag any edge (or corner) to resize; its three
+buttons minimise, maximise and close. Windows still provides the snapping,
+drag-to-restore and keyboard behaviour.
+
 `[` and `]` change the brush size, `Ctrl+Z` undoes, `Ctrl+Shift+Z` (or `Ctrl+Y`)
 redoes, `Ctrl+S` saves a PNG, and `Esc` cancels the shape you are dragging. The
 16-colour palette is under the tool buttons.
@@ -55,14 +60,15 @@ write files instead of printing:
 
 ```bash
 dist/paintbox.exe --render out.png        # paint a demo picture and save it
-dist/paintbox.exe --selftest --report r.json   # 50 engine checks, exit 1 on failure
+dist/paintbox.exe --render-chrome bar.png # just the drawn title bar, for eyeballing
+dist/paintbox.exe --selftest --report r.json   # 53 engine checks, exit 1 on failure
 dist/paintbox.exe --smoke                 # open a window, paint, quit after 1.4 s
 ```
 
 `--selftest` is what CI runs: it exercises the same engine the window uses —
 blending, erase, brush edges, stroke interpolation, shapes, flood fill, the
-dirty-rectangle history and the PNG writer — and reports
-`{"checks":50,"passed":50,"failed":0}`.
+dirty-rectangle history, the PNG writer and the title-bar hit testing — and
+reports `{"checks":53,"passed":53,"failed":0}`.
 
 ## How it works
 
@@ -84,6 +90,9 @@ mouse ─▶ src/main.cpp ─▶ brush/line/fill ─▶ src/canvas.cpp (RGBA sur
   is stored, before and after, so a stroke does not cost 3.8 MB of undo memory.
 - **`src/png.cpp`** — a real PNG written by hand: signature, IHDR, IDAT (deflate
   *stored* blocks), IEND, CRC32. No zlib.
+- **`src/chrome.cpp`** — the custom title bar: the window's non-client area is
+  removed and the top 36 px of the client are drawn by us; WM_NCHITTEST still
+  hands dragging, snapping and the resize edges back to Windows.
 - **`src/main.cpp`** — the window, toolbar, mouse handling, save dialog and the
   headless modes.
 

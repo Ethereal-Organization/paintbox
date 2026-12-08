@@ -27,6 +27,7 @@
 
 #include "brush.hpp"
 #include "canvas.hpp"
+#include "chrome.hpp"
 #include "history.hpp"
 #include "png.hpp"
 #include "selftest.hpp"
@@ -36,6 +37,7 @@ namespace {
 constexpr int kCanvasWidth = 1200;
 constexpr int kCanvasHeight = 800;
 constexpr int kToolbarHeight = 84;
+constexpr int kContentTop = chrome::kBarHeight;  // the drawn title bar
 constexpr int kWindowWidth = 1240;
 constexpr int kWindowHeight = 940;
 constexpr UINT_PTR kSmokeTimer = 1;
@@ -94,11 +96,27 @@ struct App {
   bool dirty = true;
   int hoverX = -1;
   int hoverY = -1;
+  chrome::Part chromeHover = chrome::Part::None;
 };
 
 App g_app;
 HWND g_window = nullptr;
 std::vector<Hit> g_hits;
+std::wstring g_subtitle;
+
+chrome::Style makeStyle() {
+  chrome::Style style;
+  style.bar = kPanel;
+  style.border = kBorder;
+  style.text = kText;
+  style.muted = kMuted;
+  style.hover = RGB(38, 44, 60);
+  style.closeHover = RGB(196, 58, 62);
+  style.name = L"paintbox";
+  return style;
+}
+
+chrome::Style g_style = makeStyle();
 
 bool isShapeTool(Tool tool) { return tool == Tool::Line || tool == Tool::Rect || tool == Tool::Ellipse; }
 
@@ -148,11 +166,12 @@ void rebuildDisplay() {
 }
 
 void updateTitle() {
-  std::wstring title = L"paintbox — " + std::wstring(kToolNames[static_cast<int>(g_app.tool)]) + L", size " +
-                       std::to_wstring(static_cast<int>(g_app.radius * 2));
-  if (g_app.hoverX >= 0) title += L" · " + std::to_wstring(g_app.hoverX) + L", " + std::to_wstring(g_app.hoverY);
-  if (g_app.history.canUndo()) title += L" · undo ready";
-  SetWindowTextW(g_window, title.c_str());
+  std::wstring status = std::wstring(kToolNames[static_cast<int>(g_app.tool)]) + L" · size " +
+                        std::to_wstring(static_cast<int>(g_app.radius * 2));
+  if (g_app.hoverX >= 0) status += L" · " + std::to_wstring(g_app.hoverX) + L", " + std::to_wstring(g_app.hoverY);
+  if (g_app.history.canUndo()) status += L" · undo ready";
+  g_subtitle = status;
+  SetWindowTextW(g_window, (L"paintbox — " + status).c_str());
 }
 
 void layout(int clientWidth, int clientHeight) {
@@ -160,7 +179,7 @@ void layout(int clientWidth, int clientHeight) {
   const int buttonHeight = 32;
   int x = 14;
   for (int i = 0; i < 7; i++) {
-    RECT rect{x, 10, x + 78, 10 + buttonHeight};
+    RECT rect{x, kContentTop + 10, x + 78, kContentTop + 10 + buttonHeight};
     g_hits.push_back(Hit{rect, kTool + i});
     x += 84;
   }
@@ -168,30 +187,30 @@ void layout(int clientWidth, int clientHeight) {
   const int swatch = 24;
   int paletteX = 14;
   for (int i = 0; i < 16; i++) {
-    RECT rect{paletteX, 50, paletteX + swatch, 50 + swatch};
+    RECT rect{paletteX, kContentTop + 50, paletteX + swatch, kContentTop + 50 + swatch};
     g_hits.push_back(Hit{rect, kPaletteAction + i});
     paletteX += swatch + 4;
   }
 
   const int sizeX = paletteX + 16;
-  g_hits.push_back(Hit{RECT{sizeX, 50, sizeX + 30, 50 + swatch}, kSmaller});
-  g_hits.push_back(Hit{RECT{sizeX + 34, 50, sizeX + 64, 50 + swatch}, kLarger});
+  g_hits.push_back(Hit{RECT{sizeX, kContentTop + 50, sizeX + 30, kContentTop + 50 + swatch}, kSmaller});
+  g_hits.push_back(Hit{RECT{sizeX + 34, kContentTop + 50, sizeX + 64, kContentTop + 50 + swatch}, kLarger});
 
   int actionX = clientWidth - 14;
   const int actionWidth = 88;
   for (int action : {kSave, kClear, kRedo, kUndo}) {
-    RECT rect{actionX - actionWidth, 10, actionX, 10 + buttonHeight};
+    RECT rect{actionX - actionWidth, kContentTop + 10, actionX, kContentTop + 10 + buttonHeight};
     g_hits.push_back(Hit{rect, action});
     actionX -= actionWidth + 6;
   }
 
   const int availableWidth = clientWidth - 28;
-  const int availableHeight = clientHeight - kToolbarHeight - 20;
+  const int availableHeight = clientHeight - kContentTop - kToolbarHeight - 20;
   g_app.scale = std::max(1, std::min(availableWidth / kCanvasWidth, availableHeight / kCanvasHeight));
   const int drawnWidth = kCanvasWidth * g_app.scale;
   const int drawnHeight = kCanvasHeight * g_app.scale;
   g_app.originX = (clientWidth - drawnWidth) / 2;
-  g_app.originY = kToolbarHeight + std::max(0, (availableHeight - drawnHeight) / 2) + 6;
+  g_app.originY = kContentTop + kToolbarHeight + std::max(0, (availableHeight - drawnHeight) / 2) + 6;
 }
 
 Point toCanvas(int x, int y) {
@@ -288,8 +307,8 @@ void paintWindow(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
   fillRect(dc, client, kBg);
-  fillRect(dc, RECT{0, 0, client.right, kToolbarHeight}, kPanel);
-  fillRect(dc, RECT{0, kToolbarHeight - 1, client.right, kToolbarHeight}, kBorder);
+  fillRect(dc, RECT{0, kContentTop, client.right, kContentTop + kToolbarHeight}, kPanel);
+  fillRect(dc, RECT{0, kContentTop + kToolbarHeight - 1, client.right, kContentTop + kToolbarHeight}, kBorder);
 
   for (const Hit& hit : g_hits) {
     const bool active = (hit.action >= kTool && hit.action == kTool + static_cast<int>(g_app.tool));
@@ -334,11 +353,24 @@ void paintWindow(HWND window) {
 
   if (g_app.drawing && isShapeTool(g_app.tool)) previewShape(dc);
 
+  chrome::State state;
+  state.hover = g_app.chromeHover;
+  state.active = GetForegroundWindow() == window;
+  state.maximized = IsZoomed(window) != 0;
+  chrome::paint(dc, client.right, g_style, g_subtitle, L"", state);
+
   EndPaint(window, &ps);
 }
 
 void onMouseDown(HWND window, int x, int y) {
   SetFocus(window);
+  if (y < kContentTop) {
+    RECT client{};
+    GetClientRect(window, &client);
+    const chrome::Part over = chrome::hitTestButtons(client.right, POINT{x, y});
+    if (over != chrome::Part::None) chrome::pressButton(window, over);
+    return;
+  }
   const POINT point{x, y};
   for (const Hit& hit : g_hits) {
     if (PtInRect(&hit.rect, point)) {
@@ -383,6 +415,20 @@ void onMouseDown(HWND window, int x, int y) {
 }
 
 void onMouseMove(HWND window, int x, int y) {
+  if (!g_app.drawing) {
+    RECT client{};
+    GetClientRect(window, &client);
+    const chrome::Part over = y < kContentTop ? chrome::hitTestButtons(client.right, POINT{x, y}) : chrome::Part::None;
+    if (over != g_app.chromeHover) {
+      g_app.chromeHover = over;
+      InvalidateRect(window, nullptr, FALSE);
+    }
+    TRACKMOUSEEVENT track{};
+    track.cbSize = sizeof(track);
+    track.dwFlags = TME_LEAVE;
+    track.hwndTrack = window;
+    TrackMouseEvent(&track);
+  }
   const Point canvasPoint = toCanvas(x, y);
   g_app.hoverX = static_cast<int>(canvasPoint.x);
   g_app.hoverY = static_cast<int>(canvasPoint.y);
@@ -460,8 +506,20 @@ void onKeyDown(HWND window, WPARAM key) {
 }
 
 LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+  LRESULT chromeResult = 0;
+  if (chrome::handleMessage(window, message, wParam, lParam, &chromeResult)) return chromeResult;
+
   switch (message) {
     case WM_CREATE:
+      return 0;
+    case WM_ACTIVATE:
+      InvalidateRect(window, nullptr, FALSE);
+      return 0;
+    case WM_MOUSELEAVE:
+      if (g_app.chromeHover != chrome::Part::None) {
+        g_app.chromeHover = chrome::Part::None;
+        InvalidateRect(window, nullptr, FALSE);
+      }
       return 0;
     case WM_SIZE:
       layout(LOWORD(lParam), HIWORD(lParam));
@@ -508,12 +566,11 @@ int runWindow(bool smoke) {
   windowClass.hbrBackground = nullptr;
   RegisterClassW(&windowClass);
 
-  RECT rect{0, 0, kWindowWidth, kWindowHeight};
-  AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
+  // The window has no non-client area, so this is the client size.
   g_window = CreateWindowExW(0, windowClass.lpszClassName, L"paintbox", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
-                             CW_USEDEFAULT, rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
-                             instance, nullptr);
+                             CW_USEDEFAULT, kWindowWidth, kWindowHeight, nullptr, nullptr, instance, nullptr);
   if (!g_window) return 1;
+  chrome::applyFrame(g_window, g_style);
 
   ShowWindow(g_window, SW_SHOW);
   UpdateWindow(g_window);
@@ -587,6 +644,7 @@ void showHelp() {
               L"[ and ] change the brush size. Ctrl+Z undoes, Ctrl+Shift+Z redoes,\n"
               L"Ctrl+S saves, Esc cancels the shape you are dragging.\n\n"
               L"paintbox.exe --render out.png     draw a demo painting\n"
+              L"paintbox.exe --render-chrome bar.png   just the title bar\n"
               L"paintbox.exe --selftest --report r.json\n"
               L"paintbox.exe --smoke              open a window and quit",
               L"paintbox", MB_ICONINFORMATION);
@@ -602,6 +660,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   bool help = false;
   std::wstring reportPath;
   std::wstring renderPath;
+  std::wstring chromePath;
 
   if (argv) {
     for (int i = 1; i < argc; i++) {
@@ -616,9 +675,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         reportPath = argv[++i];
       } else if (arg == L"--render" && i + 1 < argc) {
         renderPath = argv[++i];
+      } else if (arg == L"--render-chrome" && i + 1 < argc) {
+        chromePath = argv[++i];
       }
     }
     LocalFree(argv);
+  }
+
+  if (!chromePath.empty()) {
+    Surface bar;
+    chrome::renderToSurface(bar, 1100, g_style, L"Brush · size 12 · 1200 × 800 canvas", L"");
+    std::string error;
+    return writePng(chromePath, bar, &error) ? 0 : 1;
   }
 
   if (!renderPath.empty()) return renderDemo(renderPath) ? 0 : 1;

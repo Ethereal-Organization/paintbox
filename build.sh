@@ -7,8 +7,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# The toolchain may live next to this project or in the workspace root, so look
-# in both instead of hard-coding one directory layout.
 if [ -z "${CXX:-}" ]; then
   for candidate in .tools/llvm-mingw-*/bin/clang++.exe ../.tools/llvm-mingw-*/bin/clang++.exe \
                    ../../.tools/llvm-mingw-*/bin/clang++.exe; do
@@ -26,7 +24,7 @@ mkdir -p dist
 "$CXX" -std=c++17 -O2 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN \
   -Isrc -mwindows -municode \
   -o dist/paintbox.exe \
-  src/main.cpp src/canvas.cpp src/brush.cpp src/history.cpp src/png.cpp src/selftest.cpp \
-  -luser32 -lgdi32 -lcomdlg32 -lshell32 -static -s
+  src/main.cpp src/canvas.cpp src/brush.cpp src/history.cpp src/png.cpp src/chrome.cpp src/selftest.cpp \
+  -luser32 -lgdi32 -lcomdlg32 -lshell32 -ldwmapi -static -s
 
 ls -lh dist/paintbox.exe

@@ -36,6 +36,8 @@ jobs:
           test -s demo.png
           test "$(head -c 8 demo.png | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a"
           test "$(stat -c%s demo.png)" -gt 10000
+          dist/paintbox.exe --render-chrome bar.png
+          test -s bar.png
 
       - name: The window opens and closes
         shell: cmd

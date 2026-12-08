@@ -9,6 +9,7 @@
 
 #include "brush.hpp"
 #include "canvas.hpp"
+#include "chrome.hpp"
 #include "history.hpp"
 #include "png.hpp"
 
@@ -242,6 +243,12 @@ int runSelfTest(const std::wstring& reportPath) {
   }
   report.check(headerOk, "the PNG has a PNG signature");
   report.check(size > 200, "the PNG has content");
+
+  // --- the drawn title bar ---
+  report.check(chrome::hitTestButtons(1100, POINT{1100 - 20, 18}) == chrome::Part::Close, "close button hit test");
+  report.check(chrome::hitTestButtons(1100, POINT{1100 - 69, 18}) == chrome::Part::Maximize,
+               "maximise button hit test");
+  report.check(chrome::hitTestButtons(1100, POINT{12, 18}) == chrome::Part::None, "the title area is not a button");
 
   writeReport(reportPath, report);
   return report.failures.empty() ? 0 : 1;

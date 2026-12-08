@@ -10,9 +10,9 @@ cd /d "%~dp0"
 if not exist "dist" mkdir "dist"
 
 cl /nologo /EHsc /std:c++17 /O2 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /Isrc ^
-  src\main.cpp src\canvas.cpp src\brush.cpp src\history.cpp src\png.cpp src\selftest.cpp ^
+  src\main.cpp src\canvas.cpp src\brush.cpp src\history.cpp src\png.cpp src\chrome.cpp src\selftest.cpp ^
   /Fe:dist\paintbox.exe ^
-  /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib comdlg32.lib shell32.lib
+  /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib comdlg32.lib shell32.lib dwmapi.lib
 
 if errorlevel 1 exit /b 1
 
