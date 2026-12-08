@@ -9,37 +9,34 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [20, 22, 24]
+  build:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
+      - uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Tests
-        run: npm test
+      - name: Build
+        shell: cmd
+        run: build-msvc.cmd
 
-      - name: Build the single-file app
-        run: npm run build
-
-      - name: The build really is self-contained
+      - name: Engine self-test
+        shell: cmd
         run: |
-          test -s dist/paintbox.html
-          ! grep -q 'type="module"' dist/paintbox.html
-          ! grep -q 'src="app/main.js"' dist/paintbox.html
-          ! grep -q "^import " dist/paintbox.html
-          grep -q '<canvas id="board"' dist/paintbox.html
+          dist\paintbox.exe --selftest --report selftest.json
+          if errorlevel 1 exit /b 1
+          type selftest.json
+          findstr /C:"\"failed\":0" selftest.json >nul || exit /b 1
 
-      - name: The dev server answers
+      - name: Render a picture and check it is a PNG
+        shell: bash
         run: |
-          node server.js &
-          sleep 1
-          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>paintbox</title>'
-          curl -fsS http://127.0.0.1:8080/src/surface.js | grep -q 'export class Surface'
-          kill %1
+          set -euo pipefail
+          dist/paintbox.exe --render demo.png
+          test -s demo.png
+          test "$(head -c 8 demo.png | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a"
+          test "$(stat -c%s demo.png)" -gt 10000
+
+      - name: The window opens and closes
+        shell: cmd
+        run: dist\paintbox.exe --smoke

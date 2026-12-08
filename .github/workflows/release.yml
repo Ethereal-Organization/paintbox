@@ -17,32 +17,37 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || github.ref_name }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Test
-        run: npm test
+      - name: Build
+        shell: cmd
+        run: build-msvc.cmd
 
-      - name: Build the single-file app
-        run: npm run build
+      - name: Self-test
+        shell: cmd
+        run: |
+          dist\paintbox.exe --selftest --report selftest.json
+          if errorlevel 1 exit /b 1
+          type selftest.json
 
       - name: Package
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p out
-          cp dist/paintbox.html "out/paintbox-${TAG}.html"
+          cp dist/paintbox.exe "out/paintbox-${TAG}.exe"
           git archive --format=zip --prefix="paintbox-${TAG}/" -o "out/paintbox-${TAG}-source.zip" HEAD
           (cd out && sha256sum * > checksums.txt)
           ls -l out
 
       - name: Publish
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

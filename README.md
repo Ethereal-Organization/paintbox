@@ -1,77 +1,101 @@
 # paintbox
 
-**A paint program in one offline HTML file.**
+**A paint program in one native Windows executable.**
 
-Brush, eraser, line, rectangle, ellipse, flood fill, colour picker, opacity and
-undo — on a real pixel buffer, in ~30 KB of JavaScript with no dependencies and
-no network. Double-click `dist/paintbox.html` and it works, forever, on any
-machine with a browser.
+Brush, eraser, line, rectangle, ellipse, flood fill, colour picker, undo and PNG
+export — a 387 KB `exe` with no runtime, no installer, no libraries beyond what
+Windows already has. Raw Win32, C++17, GDI for the window and a hand-written PNG
+writer for the output.
 
 ```bash
-npm run build          # dist/paintbox.html — one file, no imports
-npm start              # or develop against http://127.0.0.1:8080
-npm test               # 38 tests, no browser needed
+bash build.sh            # needs LLVM-MinGW (see below) or clang++/g++ on PATH
+dist/paintbox.exe        # or build-msvc.cmd from a Developer Command Prompt
 ```
+
+## Build
+
+Needs a C++17 compiler targeting Windows. This repo uses the portable
+LLVM-MinGW toolchain, which is downloaded rather than committed:
+
+```bash
+mkdir -p .tools && cd .tools
+# grab llvm-mingw-*-msvcrt-x86_64.zip from
+# https://github.com/mstorsjo/llvm-mingw/releases and extract here
+cd ..
+bash build.sh
+```
+
+`build.sh` uses `$CXX` if set, then the bundled `clang++`, then `clang++`/`g++`
+from `PATH`. On a machine with Visual Studio, `build-msvc.cmd` builds the same
+executable with `cl`.
 
 ## Using it
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| Brush | `B` | Antialiased round stamp, interpolated between pointer events |
-| Eraser | `E` | Destination-out: removes alpha instead of painting |
+| Brush | `B` | Antialiased round stamp, interpolated between mouse moves |
+| Eraser | `E` | Removes alpha instead of painting |
 | Line | `L` | Straight stroke, previewed while you drag |
 | Rect | `R` | Rectangle outline |
-| Ellipse | `O` | Ellipse outline |
+| Oval | `O` | Ellipse outline |
 | Fill | `F` | Flood fill, stops at any different colour |
-| Pick | `I` | Samples a pixel into the colour swatch |
+| Pick | `I` | Samples a pixel into the current colour |
 
 `[` and `]` change the brush size, `Ctrl+Z` undoes, `Ctrl+Shift+Z` (or `Ctrl+Y`)
-redoes, and **Save PNG** downloads the canvas at its native resolution.
+redoes, `Ctrl+S` saves a PNG, and `Esc` cancels the shape you are dragging. The
+16-colour palette is under the tool buttons.
 
-The canvas is 1200x800 and stays that size in the file — the CSS scales it to
-fit the window, so strokes always land on whole pixels.
+The canvas is 1200x800 and stays that size; the window scales it to fit, so
+strokes always land on whole pixels.
+
+## Headless modes
+
+The app has no console (it is a GUI subsystem binary), so its headless modes
+write files instead of printing:
+
+```bash
+dist/paintbox.exe --render out.png        # paint a demo picture and save it
+dist/paintbox.exe --selftest --report r.json   # 50 engine checks, exit 1 on failure
+dist/paintbox.exe --smoke                 # open a window, paint, quit after 1.4 s
+```
+
+`--selftest` is what CI runs: it exercises the same engine the window uses —
+blending, erase, brush edges, stroke interpolation, shapes, flood fill, the
+dirty-rectangle history and the PNG writer — and reports
+`{"checks":50,"passed":50,"failed":0}`.
 
 ## How it works
 
 ```
-pointer ─▶ app/main.js ─▶ brush/line/fill ─▶ src/surface.js (RGBA bytes)
-                                    │                    │
-                              src/history.js       putImageData ─▶ <canvas>
+mouse ─▶ src/main.cpp ─▶ brush/line/fill ─▶ src/canvas.cpp (RGBA surface)
+                                                    │
+                                          src/history.cpp (dirty rects)
+                                                    │
+                                     GDI StretchDIBits ─▶ window
+                                     src/png.cpp ──────▶ .png file
 ```
 
-- **`src/surface.js`** — the pixel buffer: `Uint8ClampedArray` of straight RGBA,
-  the same layout as `ImageData`, so the browser side is one `putImageData` and
-  the tests need no canvas at all. Has source-over blending and erase.
-- **`src/brush.js`** — Bresenham line between pointer events (a fast drag would
-  otherwise leave a dotted trail), a disc stamp with one pixel of feathered
-  edge for antialiasing, and the shape outlines.
-- **`src/fill.js`** — stack-based flood fill with a per-channel tolerance.
-- **`src/history.js`** — undo as **dirty rectangles**: only the box that changed
-  is copied, before and after, so a 1200x800 canvas does not cost 4 MB per step.
-- **`src/color.js`** — hex parsing, HSV conversion, shading.
-- **`build.js`** — inlines every module into one `<script>`, because browsers
-  refuse to load ES modules over `file://`. That is the only reason a build
-  exists; there is no bundler dependency, just a small resolution pass.
-
-## Tests
-
-`npm test` runs 38 tests against the real pixel code:
-
-- colour parsing (3/6/8-digit hex, junk rejected), HSV round-trips, shading
-- surface blending, clipping, clone independence, fill and clear
-- stroke interpolation endpoints and adjacency, soft brush edges, opacity,
-  erasing, off-canvas clipping, shape outlines staying inside their box
-- flood fill: border containment, diagonal leaks, tolerance, a 40 000-pixel area
-- dirty rectangles: exact bounds, restore, undo/redo both directions, the cap
+- **`src/canvas.cpp`** — the pixel buffer: straight RGBA bytes, source-over
+  blending, destination-out erase, and the transparency checkerboard.
+- **`src/brush.cpp`** — Bresenham between mouse events (a fast drag would
+  otherwise leave a dotted trail), a disc stamp with a feathered edge, shape
+  outlines, and flood fill with a per-channel tolerance.
+- **`src/history.cpp`** — undo as **dirty rectangles**: only the box that changed
+  is stored, before and after, so a stroke does not cost 3.8 MB of undo memory.
+- **`src/png.cpp`** — a real PNG written by hand: signature, IHDR, IDAT (deflate
+  *stored* blocks), IEND, CRC32. No zlib.
+- **`src/main.cpp`** — the window, toolbar, mouse handling, save dialog and the
+  headless modes.
 
 ## Limits (on purpose)
 
-- **No layers** and no selection tools — it is one surface and one history.
-- No pressure sensitivity or tilt; pointer pressure is ignored.
-- No `.paintbox` file format: PNG export only, so a drawing is a PNG.
-- The canvas size is fixed at build time (`index.html`); there is no resize or
-  crop yet.
-- Undo depth is 80 steps, after which the oldest is dropped.
+- **PNGs are uncompressed.** The writer emits valid "stored" deflate blocks, so
+  a full 1200x800 canvas saves as a ~3.7 MB file that every viewer opens. It is
+  correct, not small.
+- No layers and no selection tools — one surface, one history.
+- No pressure or tilt sensitivity; the mouse is the only input modelled.
+- The canvas size is fixed at 1200x800; there is no resize or crop.
+- Undo depth is 60 steps, after which the oldest is dropped.
 
 ## License
 

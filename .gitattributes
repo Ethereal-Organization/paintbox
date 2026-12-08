@@ -1,5 +1,7 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
-*.jpg binary
-*.wasm binary
+*.exe binary
+# Batch files must keep Windows line endings for cmd.exe.
+*.cmd text eol=crlf
+*.bat text eol=crlf

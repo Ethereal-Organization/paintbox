@@ -1,8 +1,23 @@
-node_modules/
-.freebuff/
+# build output
+/dist/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# toolchain (downloaded, see README)
+.tools/
+/tools/
+
+# selftest artifacts
+selftest*.json
+paintbox-selftest*.json
+
+# editor / OS noise
 *.log
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-coverage/
