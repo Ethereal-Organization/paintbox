@@ -1,6 +1,16 @@
-# paintbox
+<div align="center">
+
+<img src="docs/logo.svg" alt="paintbox" width="440">
 
 **A paint program in one native Windows executable.**
+
+<p>
+  <img src="docs/preview.png" alt="A painting made with paintbox's brush, shapes and fill tools" width="760">
+  <br>
+  <sub>The demo painting from <code>--render</code>, drawn with the app's own brush, shapes and flood fill.</sub>
+</p>
+
+</div>
 
 Brush, eraser, line, rectangle, ellipse, flood fill, colour picker, undo and PNG
 export — a 394 KB `exe` with no runtime, no installer, no libraries beyond what
